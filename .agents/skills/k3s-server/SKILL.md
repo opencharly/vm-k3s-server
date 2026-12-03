@@ -35,7 +35,10 @@ description: 'k3s control-plane (server) node with ServiceLB, Traefik v2, and lo
    publishes the API on (its `provide: endpoint` plus the realized
    `publication`, D-PUB-1), refusing a VM deploy whose server port no
    publication covers, and merges it into `~/.kube/config` under a context
-   named after the deploy.
+   named after the deploy. The candy's plugin-kube pin is a release that
+   performs this rewrite (`v2026.337.1313` or later); an older pin merges the
+   guest-local server, and every host-side `kube:` probe then fails
+   certificate verification against whatever answers on `127.0.0.1:6443`.
 6. On a VM or host deploy, k3s runs on the overlayfs snapshotter. The
    native snapshotter copies every parent layer into each snapshot, which
    makes image unpacking disk-bound; overlayfs shares the layers. The
@@ -115,6 +118,11 @@ spelled `kubernetes`:
 - `kube: ingressclass` — `traefik` present.
 - `kube: storageclass` — `local-path` present.
 - `kube: addons` — Traefik + ServiceLB + local-path-provisioner all Ready.
+
+A change to a composed `@github` pin is proven by a bed that resolves the
+pins themselves (check-k3s-vm in charly). A plugin served through
+`CHARLY_PLUGIN_DIR` replaces the pinned plugin, so it proves the plugin and
+never the pin.
 
 ## Related Candies
 - `/charly-infrastructure:k3s` — Base candy installing the k3s binary (required dep)
