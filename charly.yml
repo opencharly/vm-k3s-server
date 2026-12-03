@@ -19,16 +19,14 @@ k3s-server:
             # against a kernel that can actually run k3s. Only the vm deploy reboots; pod/OCI/
             # kubernetes skip the RebootStep and local targets skip + warn.
             - '@github.com/opencharly/layer-k3s-kernel:v2026.272.0223'
-            # plugin-kube is the OUT-OF-TREE plugin that serves the `kube:` cluster-probe
-            # check verb AND the clientcmd-backed k3s kubeconfig-merge K3sPostProvision
-            # performs (the heavy k8s.io/client-go + k8s.io/apimachinery stack lives there,
-            # not in charly's core). Requiring it puts it in every k3s-server deploy's
-            # scanned candy set, so loadProjectPlugins (in the bed runner AND in
-            # `charly deploy add`) builds + connects it before the deploy's kubeconfig
-            # merge and the bed's `kube:` checks dispatch. (box/<distro> adopts the
-            # matching @github pin via reconcile later — the deliberate cross-repo lag;
-            # the R10 bed loads the LOCAL candy via the superproject override.)
-            - '@github.com/opencharly/plugin-kube/candy/plugin-kube:v2026.272.0236'
+            # plugin-kube is the out-of-tree plugin that serves the `kube:` cluster-probe
+            # check verb and the k3s post-provision step, which rewrites the guest
+            # kubeconfig's server to the API port the VM publishes on the host and merges
+            # it into ~/.kube/config (the client-go stack lives in the plugin, not in
+            # charly's core). Requiring it puts it in every k3s-server deploy's candy set,
+            # so it is built and connected before the deploy's kubeconfig merge and before
+            # a bed's `kube:` checks. The pin is a release that performs that rewrite.
+            - '@github.com/opencharly/plugin-kube/candy/plugin-kube:v2026.337.1313'
         # Layer-intrinsic container security. Applied ONLY to pod targets via
         # quadlet PodmanArgs; VM and host targets silently ignore this block
         # (they have full kernel access in their own right). Verified live:
