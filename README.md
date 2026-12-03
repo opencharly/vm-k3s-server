@@ -55,9 +55,9 @@ charly deploy add vm:k3s-srv
 kubectl --context k3s-srv get nodes
 ```
 
-The kubeconfig is auto-retrieved and merged into `~/.kube/config` under the
-deploy's context; a matching ClusterProfile is written with
-`ingress.class=traefik` and `storage.class_default=local-path`.
+The kubeconfig is retrieved, its server rewritten to the host port the
+deployment publishes the API on, and merged into `~/.kube/config` under the
+deploy's context.
 
 ## Layout
 

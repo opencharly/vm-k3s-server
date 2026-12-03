@@ -3,8 +3,8 @@ name: k3s-server
 description: 'k3s control-plane (server) node with ServiceLB, Traefik v2, and local-path-provisioner
   enabled by default.
 
-  Publishes kubeconfig back to the operator via layer artifacts and registers a ClusterProfile
-  on first boot.'
+  Publishes kubeconfig back to the operator via layer artifacts, where charly merges it into
+  ~/.kube/config.'
 ---
 
 # k3s-server -- k3s control-plane node
@@ -28,15 +28,20 @@ description: 'k3s control-plane (server) node with ServiceLB, Traefik v2, and lo
      local-path-provisioner all install as default k3s addons.
 3. Emits `/etc/systemd/system/k3s.service` running `k3s server`.
 4. After setup, the runtime publishes `/etc/rancher/k3s/k3s.yaml` back to
-   the operator via the new `artifact:` candy-schema feature. The
-   retrieved file lands at `~/.cache/charly/clusters/<deploy_name>/kubeconfig.yaml`
-   with `127.0.0.1` rewritten to `${K3S_SERVER_HOSTNAME}` so the operator
-   can `kubectl` the cluster from their machine.
-5. The `K3sPostProvision` hook (Go, runs after artifact retricheck)
-   merges the kubeconfig into `~/.kube/config` under context
-   `<deploy_name>` and writes a matching ClusterProfile to
-   `~/.config/charly/clusters/<deploy_name>.yaml` with `ingress.class=traefik`
-   and `storage.class_default=local-path`.
+   the operator through the candy's `artifact:` declaration. The
+   retrieved file lands at `~/.cache/charly/clusters/<deploy_name>/kubeconfig.yaml`.
+5. plugin-kube's k3s post-provision step rewrites that kubeconfig's
+   guest-local server (`127.0.0.1:6443`) to the host port the deployment
+   publishes the API on (its `provide: endpoint` plus the realized
+   `publication`, D-PUB-1), refusing a VM deploy whose server port no
+   publication covers, and merges it into `~/.kube/config` under a context
+   named after the deploy.
+6. On a VM or host deploy, k3s runs on the overlayfs snapshotter. The
+   native snapshotter copies every parent layer into each snapshot, which
+   makes image unpacking disk-bound; overlayfs shares the layers. The
+   required `k3s-kernel` candy boots the full distro kernel before k3s first
+   starts, so `overlay.ko` is present, and the `k3s-server-snapshotter-overlay`
+   check asserts that running containers' root filesystems are overlay mounts.
 
 ## Operator setup — none required (auto-generated)
 
@@ -89,7 +94,7 @@ k3s-srv:
 ```bash
 charly vm create k3s-srv
 charly deploy add vm:k3s-srv
-# → kubeconfig auto-retrieved + ClusterProfile written
+# → kubeconfig retrieved, rewritten to the published port, and merged
 kubectl --context k3s-srv get nodes
 # addon health is asserted by the candy's declarative `kube: addons` check step
 # (served out-of-process by candy/plugin-kube — see Deploy-scope below); there is

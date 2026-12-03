@@ -379,9 +379,10 @@ k3s-server:
                 # full distro kernel and reboots the venue into it BEFORE this step,
                 # so overlay.ko is present by the time k3s first starts (the minimal
                 # Arch cloud-image kernel lacks it; that is k3s-kernel's reason to
-                # exist). Never pin snapshotter: native here — it copies every parent
-                # layer into each snapshot, which made a 13.8 MB image take 3m32s to
-                # become runnable on a busy host disk (opencharly/vm-k3s-server#16).
+                # exist). The native snapshotter copies every parent layer into each
+                # snapshot, which makes image unpacking disk-bound; overlayfs shares the
+                # layers, so pulls stay fast. The k3s-server-snapshotter-overlay check
+                # asserts that running containers' root filesystems are overlay mounts.
                 if [ -f /etc/supervisord.conf ]; then
                   cat >/etc/rancher/k3s/config.yaml <<YAML
                 write-kubeconfig-mode: "0644"
@@ -554,4 +555,4 @@ k3s-server-skill:
         owner: k3s-server
         description: |-
             k3s control-plane (server) node with ServiceLB, Traefik v2, and local-path-provisioner enabled by default.
-            Publishes kubeconfig back to the operator via layer artifacts and registers a ClusterProfile on first boot.
+            Publishes kubeconfig back to the operator via layer artifacts, where charly merges it into ~/.kube/config.
