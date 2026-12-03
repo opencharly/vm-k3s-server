@@ -471,7 +471,13 @@ k3s-server:
                 # exactly as the kube: addons method does for svclb-traefik.
                 svclb=$(/usr/local/bin/kubectl -n kube-system get daemonset -o name | grep -m1 '^daemonset\.apps/svclb-traefik')
                 /usr/local/bin/kubectl -n kube-system rollout status "$svclb" --timeout=240s
-              timeout: 300s
+              # k3s creates the addons asynchronously (a Helm job per addon), and `rollout status`
+              # fails at once on a Deployment that does not exist yet instead of waiting for it, so a
+              # check started right after k3s comes up is EARLY, not wrong: it polls until the addons
+              # exist and roll out. The timeout caps the whole poll and stays above its window.
+              eventually: "300s"
+              retry_interval: "10s"
+              timeout: 600s
               exit_status: 0
               context:
                 - runtime
@@ -483,7 +489,10 @@ k3s-server:
                 /usr/local/bin/kubectl get ingressclass traefik -o yaml |
                   grep -q 'ingressclass.kubernetes.io/is-default-class: "true"'
                 echo "ingressclass traefik default=true"
-              timeout: 60s
+              # the IngressClass exists only once k3s's traefik Helm job has run: poll, like the addons check.
+              eventually: "300s"
+              retry_interval: "10s"
+              timeout: 360s
               stdout:
                 contains: "ingressclass traefik default=true"
               context:
@@ -496,7 +505,10 @@ k3s-server:
                 /usr/local/bin/kubectl get storageclass local-path -o yaml |
                   grep -q 'storageclass.kubernetes.io/is-default-class: "true"'
                 echo "storageclass local-path default=true"
-              timeout: 60s
+              # the StorageClass comes from k3s's local-storage addon, created asynchronously: poll.
+              eventually: "300s"
+              retry_interval: "10s"
+              timeout: 360s
               stdout:
                 contains: "storageclass local-path default=true"
               context:
