@@ -374,12 +374,15 @@ k3s-server:
                 #  - kube-proxy-arg feature-gates KubeletInUserNamespace=true —
                 #    kube-proxy honours the same feature gate for its own
                 #    userns-aware paths.
-                # VM and host deploys skip the userns tolerances, but still pin
-                # snapshotter: native — a VM kernel is not guaranteed to support
-                # overlayfs (the Arch cloud image kernel ships without it; k3s's
-                # containerd then loops on "failed to mount overlay: no such
-                # device" and the kubeconfig never lands). native is the most
-                # compatible snapshotter and works on every kernel.
+                # VM and host deploys skip the userns tolerances and use k3s's
+                # overlayfs snapshotter. The required k3s-kernel candy installs the
+                # full distro kernel and reboots the venue into it BEFORE this step,
+                # so overlay.ko is present by the time k3s first starts (the minimal
+                # Arch cloud-image kernel lacks it; that is k3s-kernel's reason to
+                # exist). The native snapshotter copies every parent layer into each
+                # snapshot, which makes image unpacking disk-bound; overlayfs shares the
+                # layers, so pulls stay fast. The k3s-server-snapshotter-overlay check
+                # asserts that running containers' root filesystems are overlay mounts.
                 if [ -f /etc/supervisord.conf ]; then
                   cat >/etc/rancher/k3s/config.yaml <<YAML
                 write-kubeconfig-mode: "0644"
@@ -400,7 +403,7 @@ k3s-server:
                 tls-san:
                   - "${K3S_SERVER_HOSTNAME:-$(uname -n)}"
                 disable: []
-                snapshotter: native
+                snapshotter: overlayfs
                 YAML
                 fi
                 chmod 0600 /etc/rancher/k3s/config.yaml
@@ -481,6 +484,22 @@ k3s-server:
               exit_status: 0
               context:
                 - runtime
+            - check: running containers' root filesystems are overlay mounts, never full-copy native snapshots
+              id: k3s-server-snapshotter-overlay
+              # The addons check above has every addon pod running by now, so their rootfs
+              # mounts exist. The overlayfs snapshotter mounts each container rootfs as
+              # `overlay` (fuse-overlayfs under the supervisord pod path); the native
+              # snapshotter bind-mounts a full copy, so on a native store this count is 0.
+              command: |
+                set -euo pipefail
+                n=$(findmnt -rn -t overlay,fuse.fuse-overlayfs -o TARGET | grep -c '/run/k3s/containerd/.*/rootfs$' || true)
+                echo "overlay-rootfs-mounts=$n"
+                test "$n" -gt 0
+              stdout:
+                contains: "overlay-rootfs-mounts="
+              exit_status: 0
+              context:
+                - runtime
             - check: Traefik is registered as the cluster's default ingress class
               id: k3s-server-ingressclass-traefik
               command: |
@@ -536,4 +555,4 @@ k3s-server-skill:
         owner: k3s-server
         description: |-
             k3s control-plane (server) node with ServiceLB, Traefik v2, and local-path-provisioner enabled by default.
-            Publishes kubeconfig back to the operator via layer artifacts and registers a ClusterProfile on first boot.
+            Publishes kubeconfig back to the operator via layer artifacts, where charly merges it into ~/.kube/config.
