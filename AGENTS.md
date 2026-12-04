@@ -14,7 +14,7 @@ Canonical files:
 
 - `charly.yml` — the `k3s-server:` candy entity and the `k3s-server-skill:`
   skill entity.
-- `.github/workflows/tag-on-merge.yml` — CalVer tag + `CHANGELOG/` on merge.
+- `.github/workflows/tag-on-merge.yml` — the CalVer tag at every merge commit.
 - `README.md` — user overview only; never agent guidance.
 
 ## Load these skills first (R0)
@@ -57,4 +57,5 @@ Canonical files:
 - The authoritative landing mechanics are `/charly-internals:git-workflow` and
   the umbrella `AGENTS.md` in `opencharly/opencharly`; this signpost does not
   restate them.
-- History lives in `CHANGELOG/` (written by `tag-on-merge` at merge time).
+- History is `git log`: one squash commit per PR, whose message is the PR title and
+  body, at its CalVer tag.
